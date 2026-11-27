@@ -251,7 +251,7 @@ td.nw { white-space: nowrap; }
       </div>
       <div class="card">
         <h2>Malware families on your watchlist</h2>
-        <p class="hint">ThreatFox IOCs from the last ~48 hours.</p>
+        <p class="hint">Malware and campaign indicators from the last week (TweetFeed, plus ThreatFox when a key is set).</p>
         <div id="famMini"></div>
       </div>
       <div class="card">
@@ -304,7 +304,8 @@ td.nw { white-space: nowrap; }
   <section data-panel="malware" class="grid" hidden>
     <div class="card">
       <h2>Most active malware families</h2>
-      <p class="hint">IOC count per family on ThreatFox, recent export. Click a family to see sample IOCs.</p>
+      <p class="hint">Indicator count per malware family or campaign, last 7 days. TweetFeed is crowd-sourced from researchers on X (lower confidence); ThreatFox appears when an abuse.ch key is set. Tap a family for sample IOCs.</p>
+      <div class="legend" id="iocCats"></div>
       <div class="filters">
         <input type="search" id="famSearch" placeholder="Filter families or tags…">
         <label class="check"><input type="checkbox" id="famMatches"> Only watchlist</label>
@@ -528,7 +529,7 @@ td.nw { white-space: nowrap; }
     var max = Math.max.apply(null, fams.map(function (f) { return f.count; }).concat([1]));
     return '<div class="bars">' + fams.map(function (f) {
       var types = Object.keys(f.types).map(function (k) { return k + ": " + f.types[k]; }).join(", ");
-      return '<button class="barrow" data-fam="' + esc(f.family) + '" aria-pressed="' + (state.family === f.family) + '" title="' + esc(f.family + (f.alias ? " (" + f.alias + ")" : "") + " — " + f.count + " IOCs\n" + types + "\nLast seen " + f.last_seen + " UTC") + '">' +
+      return '<button class="barrow" data-fam="' + esc(f.family) + '" aria-pressed="' + (state.family === f.family) + '" title="' + esc(f.family + (f.alias ? " (" + f.alias + ")" : "") + " — " + f.count + " IOCs · " + f.source + "\n" + types + "\nLast seen " + f.last_seen + " UTC") + '">' +
         '<span class="name">' + esc(f.family) + (f.matches.length ? " ★" : "") + '</span><span class="track"><span class="fill" style="display:block;width:' + (100 * f.count / max).toFixed(1) + '%"></span></span><span class="val">' + f.count + "</span></button>";
     }).join("") + "</div>";
   }
@@ -538,16 +539,27 @@ td.nw { white-space: nowrap; }
     var fams = D.families.filter(function (f) {
       return (!only || f.matches.length) && (!q || (f.family + " " + f.alias + " " + f.tags.join(" ")).toLowerCase().indexOf(q) >= 0);
     }).slice(0, 25);
-    var tf = (D.health || []).filter(function (x) { return x.source === "ThreatFox" && !x.ok; })[0];
+    var errs = (D.health || []).filter(function (x) { return (x.source === "ThreatFox" || x.source === "TweetFeed") && !x.ok; });
     $("famBars").innerHTML = fams.length ? barList(fams) : D.families.length ? '<div class="empty">No families match.</div>'
-      : '<div class="empty">No malware data. ' + (tf ? "ThreatFox: " + esc(tf.error) : "") + "</div>";
+      : '<div class="empty">No malware data. ' + errs.map(function (x) { return esc(x.source) + ": " + esc(x.error); }).join(" · ") + "</div>";
+    $("iocCats").innerHTML = (D.ioc_categories || []).length ? '<span class="meta">Categories:</span> ' + D.ioc_categories.map(function (c) {
+      return '<span class="chip">' + esc(c[0]) + " " + c[1] + "</span>";
+    }).join("") : "";
     var f = D.families.filter(function (x) { return x.family === state.family; })[0];
     if (f) {
       $("famDetailTitle").textContent = f.family + (f.alias && f.alias !== f.family ? " (" + f.alias + ")" : "");
-      $("famDetailHint").innerHTML = f.count + " IOCs · last seen " + esc(f.last_seen) + " UTC · " + f.tags.map(function (t) { return '<span class="chip">' + esc(t) + "</span>"; }).join(" ");
-      $("famDetail").innerHTML = '<div class="tablewrap"><table><thead><tr><th>IOC</th><th>Type</th><th>Conf.</th></tr></thead><tbody>' + f.samples.map(function (s) {
-        return '<tr><td class="mono">' + esc(s.ioc) + '<div class="muted">' + esc(s.threat) + "</div></td><td>" + esc(s.type) + "</td><td>" + esc(s.confidence) + "%</td></tr>";
-      }).join("") + '</tbody></table></div><p class="hint" style="margin-top:8px"><a href="https://threatfox.abuse.ch/browse/malware/' + encodeURIComponent(f.family.toLowerCase()) + '" target="_blank" rel="noopener noreferrer">Search ThreatFox ↗</a> · IOCs are shown as text only; don\'t visit them.</p>';
+      var tw = f.source === "TweetFeed";
+      $("famDetailHint").innerHTML = '<span class="chip">' + esc(f.source) + "</span> " + f.count + " IOCs" +
+        (tw ? " from " + f.reporters + " researcher" + (f.reporters === 1 ? "" : "s") : "") + " · last seen " + esc(f.last_seen) + " UTC " +
+        f.tags.map(function (t) { return '<span class="chip">' + esc(t) + "</span>"; }).join(" ");
+      $("famDetail").innerHTML = '<div class="tablewrap"><table><thead><tr><th>IOC</th><th>Type</th><th>' + (tw ? "Source" : "Conf.") + "</th></tr></thead><tbody>" + f.samples.map(function (s) {
+        var last = tw ? (s.ref ? '<a href="' + safeUrl(s.ref) + '" target="_blank" rel="noopener noreferrer">@' + esc(s.reporter) + " ↗</a>" : "@" + esc(s.reporter))
+          : (s.confidence == null ? "—" : esc(s.confidence) + "%");
+        return '<tr><td class="mono">' + esc(s.ioc) + '<div class="muted">' + esc(s.threat || "") + "</div></td><td>" + esc(s.type) + "</td><td>" + last + "</td></tr>";
+      }).join("") + '</tbody></table></div><p class="hint" style="margin-top:8px">' +
+        (tw ? '<a href="https://tweetfeed.live/" target="_blank" rel="noopener noreferrer">TweetFeed ↗</a>'
+            : '<a href="https://threatfox.abuse.ch/browse/malware/' + encodeURIComponent(f.family.toLowerCase()) + '" target="_blank" rel="noopener noreferrer">Search ThreatFox ↗</a>') +
+        " · IOCs are shown as text only; don't visit them.</p>";
     }
     $("feodo").innerHTML = D.feodo.length ? '<div class="tablewrap"><table><thead><tr><th>IP:port</th><th>Malware</th><th>Country</th><th>Last online</th></tr></thead><tbody>' + D.feodo.map(function (r) {
       return '<tr><td class="mono">' + esc(r.ip_address) + ":" + esc(r.port) + "</td><td>" + esc(r.malware) + "</td><td>" + esc(r.country) + "</td><td>" + esc(r.last_online) + "</td></tr>";
@@ -587,6 +599,7 @@ td.nw { white-space: nowrap; }
     state.family = b.dataset.fam;
     if (state.tab !== "malware") document.querySelector('.tab[data-tab="malware"]').click();
     renderMalware();
+    if (innerWidth < 900) $("famDetailTitle").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   $("refreshBtn").addEventListener("click", refresh);
   $("profileForm").addEventListener("submit", function (e) {

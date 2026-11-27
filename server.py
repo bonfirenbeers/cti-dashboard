@@ -46,6 +46,13 @@ NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 # Since 21 Oct 2026 abuse.ch requires a free Auth-Key (https://auth.abuse.ch/), passed via ABUSECH_AUTH_KEY
 THREATFOX_API = "https://threatfox-api.abuse.ch/api/v1/"
 FEODO_URL = "https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.json"
+# Keyless, crowd-sourced IOCs that researchers post on X, tagged by hashtag
+TWEETFEED_URL = "https://api.tweetfeed.live/v1/week"
+# Hashtags that describe a category rather than a malware family / campaign
+TWEETFEED_CATEGORIES = set("""
+phishing malware scam c2 apt infostealer stealer rat ransomware aitm cryptoscam opendir ioc iocs threatintel
+cybersecurity infosec threathunting dfir botnet backdoor loader trojan spam fraud smishing cti security
+""".split())
 
 DEFAULT_PROFILE = {
     "vendors": ["Microsoft", "Cisco", "Fortinet", "Palo Alto", "Ivanti", "VMware", "Citrix", "Google", "Apple", "AWS"],
@@ -263,6 +270,37 @@ def collect_threatfox():
     return {"total_iocs": sum(f["count"] for f in fams), "families": fams[:150]}
 
 
+def collect_tweetfeed():
+    rows = json.loads(fetch(TWEETFEED_URL, 60))
+    families, categories, total = {}, {}, 0
+    for r in rows:
+        total += 1
+        tags = [t.lstrip("#") for t in (r.get("tags") or []) if t.strip("#")]
+        cats = [t for t in tags if t.lower() in TWEETFEED_CATEGORIES]
+        for c in cats:
+            categories[c.lower()] = categories.get(c.lower(), 0) + 1
+        seen = (r.get("date") or "")[:19]
+        for fam in [t for t in tags if t.lower() not in TWEETFEED_CATEGORIES]:
+            f = families.setdefault(fam.lower(), {"family": fam, "alias": "", "count": 0, "types": {}, "threat_types": {},
+                                                 "tags": set(), "last_seen": "", "samples": [], "source": "TweetFeed",
+                                                 "reporters": set()})
+            f["count"] += 1
+            f["types"][r.get("type", "?")] = f["types"].get(r.get("type", "?"), 0) + 1
+            f["tags"].update(cats)
+            f["reporters"].add(r.get("user", ""))
+            f["last_seen"] = max(f["last_seen"], seen)
+            if len(f["samples"]) < 8:
+                f["samples"].append({"ioc": r.get("value"), "type": r.get("type"), "threat": ", ".join(cats),
+                                     "confidence": None, "seen": seen, "reporter": r.get("user", ""),
+                                     "ref": safe_url(r.get("tweet"))})
+    fams = sorted(families.values(), key=lambda f: f["count"], reverse=True)
+    for f in fams:
+        f["tags"] = sorted(f["tags"])[:12]
+        f["reporters"] = len(f["reporters"] - {""})
+    return {"total_iocs": total, "families": fams[:150],
+            "categories": sorted(categories.items(), key=lambda kv: -kv[1])[:12]}
+
+
 def collect_feodo():
     return json.loads(fetch(FEODO_URL))
 
@@ -273,6 +311,7 @@ def collect_all():
     tasks["CISA KEV"] = (collect_kev, ())
     tasks["NVD"] = (collect_nvd, (profile.get("lookback_days", 7),))
     tasks["ThreatFox"] = (collect_threatfox, ())
+    tasks["TweetFeed"] = (collect_tweetfeed, ())
     tasks["Feodo Tracker"] = (collect_feodo, ())
     results, health = {}, []
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
@@ -286,16 +325,32 @@ def collect_all():
             except Exception as e:  # one bad source must not kill the refresh
                 health.append({"source": name, "ok": False, "error": str(e)[:200]})
     old = load_raw()
+    now = now_utc()
+    # When a source fails, reuse its previous data only if that source last succeeded < 48h ago
+    times = dict(old.get("source_times") or {})
+    for name in results:
+        times[name] = now.isoformat()
+
+    def fresh(name, key, empty):
+        if results.get(name):
+            return results[name]
+        last = times.get(name)
+        if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < 48 * 3600 and old.get(key):
+            return old[key]
+        return empty
+
     news = []
     for name, _ in RSS_SOURCES:
         news += results.get(name) or [n for n in old.get("news", []) if n["source"] == name]
     raw = {
-        "fetched_at": now_utc().isoformat(),
+        "fetched_at": now.isoformat(),
+        "source_times": times,
         "news": news,
-        "kev": results.get("CISA KEV") or old.get("kev") or {"all_ids": [], "recent": []},
-        "nvd": results.get("NVD") or old.get("nvd") or [],
-        "threatfox": results.get("ThreatFox") or old.get("threatfox") or {"total_iocs": 0, "families": []},
-        "feodo": results.get("Feodo Tracker") or old.get("feodo") or [],
+        "kev": fresh("CISA KEV", "kev", {"all_ids": [], "recent": []}),
+        "nvd": fresh("NVD", "nvd", []),
+        "threatfox": fresh("ThreatFox", "threatfox", {"total_iocs": 0, "families": []}),
+        "tweetfeed": fresh("TweetFeed", "tweetfeed", {"total_iocs": 0, "families": [], "categories": []}),
+        "feodo": fresh("Feodo Tracker", "feodo", []),
         "health": sorted(health, key=lambda h: h["source"]),
     }
     tmp = RAW_PATH + ".tmp"
@@ -571,9 +626,11 @@ def build_view(raw, profile):
     kev.sort(key=lambda v: (v["sev_score"], v["date_added"]), reverse=True)
 
     fams = []
-    for f in raw.get("threatfox", {}).get("families", []):
-        hits, _ = match(" ".join([f["family"], f.get("alias", "")] + f.get("tags", [])), matchers)
-        fams.append(dict(f, matches=hits))
+    for src, key in (("ThreatFox", "threatfox"), ("TweetFeed", "tweetfeed")):
+        for f in raw.get(key, {}).get("families", []):
+            hits, _ = match(" ".join([f["family"], f.get("alias", "")] + f.get("tags", [])), matchers)
+            fams.append(dict(f, source=src, matches=hits))
+    fams.sort(key=lambda f: f["count"], reverse=True)
 
     top = sorted([n for n in news if n["matches"] or n["kev_cves"] or n["industries"]],
                  key=lambda n: n["score"], reverse=True)[:25]
@@ -585,7 +642,8 @@ def build_view(raw, profile):
         "cves": cves[:200],
         "kev": kev,
         "families": fams,
-        "total_iocs": raw.get("threatfox", {}).get("total_iocs", 0),
+        "total_iocs": sum(raw.get(k, {}).get("total_iocs", 0) for k in ("threatfox", "tweetfeed")),
+        "ioc_categories": raw.get("tweetfeed", {}).get("categories", []),
         "feodo": raw.get("feodo", [])[:50],
         "health": raw.get("health", []),
         "industry_filter": ind_on,
