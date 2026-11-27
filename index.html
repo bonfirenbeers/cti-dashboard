@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Threat Intel Brief</title>
+<meta name="description" content="Personal cyber threat intel for FinTech and ITSM, scored by severity.">
+<meta name="theme-color" content="#0e1e36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Threat Intel">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f4f2;
+  --surface-1: #fcfcfb;
+  --surface-2: #efefec;
+  --border: #e0dfda;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #77766f;
+  --accent: #2a78d6;
+  --accent-soft: #e3eefb;
+  --bar: #2a78d6;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --critical: #d03b3b;
+  --match-bg: #fff3d6;
+  --match-ink: #6b4a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #111110;
+    --surface-1: #1a1a19;
+    --surface-2: #252523;
+    --border: #33332f;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #96958c;
+    --accent: #3987e5;
+    --accent-soft: #1d2b3d;
+    --bar: #3987e5;
+    --match-bg: #3a2f12;
+    --match-ink: #f5d48a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111110;
+  --surface-1: #1a1a19;
+  --surface-2: #252523;
+  --border: #33332f;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #96958c;
+  --accent: #3987e5;
+  --accent-soft: #1d2b3d;
+  --bar: #3987e5;
+  --match-bg: #3a2f12;
+  --match-ink: #f5d48a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text-primary);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px 48px; }
+
+header {
+  position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--border);
+}
+.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; }
+.brand { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+.brand span { color: var(--text-muted); font-weight: 500; }
+.spacer { flex: 1; }
+.meta { color: var(--text-secondary); font-size: 13px; }
+.btn {
+  border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px;
+  padding: 6px 12px; cursor: pointer;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .6; cursor: progress; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; }
+.tab {
+  border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--text-secondary);
+  border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tab[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .num { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.tile .sub { color: var(--text-muted); font-size: 12px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 15px; margin: 0 0 4px; }
+.card .hint { color: var(--text-muted); font-size: 12px; margin: 0 0 12px; }
+
+.item { padding: 12px 0; border-top: 1px solid var(--border); }
+.item:first-of-type { border-top: 0; padding-top: 4px; }
+.item .title { font-weight: 600; font-size: 14.5px; }
+.item .sum { color: var(--text-secondary); font-size: 13px; margin-top: 4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+  background: var(--surface-2); color: var(--text-secondary); font-size: 12px; white-space: nowrap;
+}
+.chip.match { background: var(--match-bg); color: var(--match-ink); }
+/* bulletin severity: color bar + icon + label, never color alone */
+.item.sevrow { border-left: 4px solid var(--sevc); padding-left: 12px; margin-left: -4px; }
+tr.sevrow td:first-child { box-shadow: inset 4px 0 0 var(--sevc); padding-left: 12px; }
+.sev-critical { --sevc: var(--critical); --sevbg: color-mix(in srgb, var(--critical) 14%, transparent); }
+.sev-high     { --sevc: var(--serious);  --sevbg: color-mix(in srgb, var(--serious) 16%, transparent); }
+.sev-medium   { --sevc: var(--warning);  --sevbg: color-mix(in srgb, var(--warning) 18%, transparent); }
+.sev-low      { --sevc: var(--text-muted); --sevbg: var(--surface-2); }
+.sevbadge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 6px; border-radius: 6px;
+  background: var(--sevbg); color: var(--text-primary); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: help;
+}
+.sevbadge .ic { color: var(--sevc); font-size: 11px; }
+.sevbadge .n { color: var(--text-secondary); font-weight: 500; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
+.chip.ind { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.notice { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--text-secondary); margin-top: 12px; }
+.chip.kev { background: transparent; border: 1px solid var(--critical); color: var(--text-primary); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.score {
+  font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12px; color: var(--accent);
+  background: var(--accent-soft); border-radius: 6px; padding: 1px 6px;
+}
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.filters input[type=search], .filters select {
+  border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px; padding: 6px 10px;
+}
+.filters input[type=search] { flex: 1; min-width: 180px; }
+label.check { display: inline-flex; gap: 6px; align-items: center; color: var(--text-secondary); font-size: 13px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--text-muted); font-weight: 500; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+td .muted { color: var(--text-muted); font-size: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+a.mono { white-space: nowrap; word-break: normal; }
+td.nw { white-space: nowrap; }
+.tablewrap { overflow-x: auto; }
+
+/* family bar list */
+.bars { display: grid; gap: 2px; }
+.barrow {
+  display: grid; grid-template-columns: 150px 1fr 56px; gap: 10px; align-items: center;
+  padding: 5px 6px; border-radius: 6px; cursor: pointer; border: 0; background: none; text-align: left; width: 100%;
+}
+.barrow:hover, .barrow[aria-pressed="true"] { background: var(--surface-2); }
+.barrow .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.barrow .track { height: 12px; }
+.barrow .fill { height: 12px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; }
+.barrow .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-secondary); font-size: 12px; }
+
+.health { display: grid; gap: 4px; font-size: 13px; }
+.health div { display: flex; gap: 8px; align-items: center; }
+.health .err { color: var(--text-muted); font-size: 12px; }
+
+.profile-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.profile-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.profile-form label small { font-weight: 400; color: var(--text-muted); }
+.profile-form textarea, .profile-form input {
+  border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px; padding: 8px 10px; font-weight: 400;
+}
+.profile-form textarea { min-height: 72px; resize: vertical; }
+.empty { color: var(--text-muted); padding: 12px 0; }
+.toast { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); white-space: pre-line; max-width: min(92vw, 420px); left: 50%; transform: translateX(-50%); background: var(--text-primary); color: var(--bg);
+  padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+[hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  .wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .bar { gap: 8px; padding: 10px 0; }
+  .brand span { display: none; }
+  .meta#updated { order: 5; width: 100%; font-size: 12px; }
+  .btn { padding: 6px 10px; }
+  .tile .num { font-size: 24px; }
+  .card { padding: 14px; }
+  main.wrap { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: repeat(2, 1fr); }
+  .profile-form { grid-template-columns: 1fr; }
+  .barrow { grid-template-columns: 110px 1fr 48px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand">Threat Intel Brief <span>· personal</span></div>
+      <div class="spacer"></div>
+      <div class="meta" id="updated">Loading…</div>
+      <button class="btn" id="indBtn" title="Hide bulletins that are not about the FinTech or ITSM industries">Industry filter</button>
+      <button class="btn" id="themeBtn" title="Toggle light/dark">◐</button>
+      <button class="btn primary" id="refreshBtn">Refresh feeds</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="foryou" aria-selected="true">For you</button>
+      <button class="tab" role="tab" data-tab="news">News</button>
+      <button class="tab" role="tab" data-tab="vulns">Vulnerabilities</button>
+      <button class="tab" role="tab" data-tab="malware">Malware &amp; IOCs</button>
+      <button class="tab" role="tab" data-tab="profile">My profile</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="notice" id="indNotice" hidden></div>
+  <section class="tiles" id="tiles"></section>
+
+  <!-- For you -->
+  <section data-panel="foryou" class="grid">
+    <div>
+      <div class="card">
+        <h2>Top for you</h2>
+        <p class="hint">Ranked by severity: risk (exploitation, KEV, CVSS, attack type) × relevance (industry and watchlist fit), plus recency. Hover or tap a badge to see why.</p>
+        <div class="legend" id="sevLegend"></div>
+        <div id="topList"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Exploited vulns that match you</h2>
+        <p class="hint">CISA KEV additions in the last 45 days that mention your vendors/products.</p>
+        <div id="kevMini"></div>
+      </div>
+      <div class="card">
+        <h2>Malware families on your watchlist</h2>
+        <p class="hint">ThreatFox IOCs from the last ~48 hours.</p>
+        <div id="famMini"></div>
+      </div>
+      <div class="card">
+        <h2>Source health</h2>
+        <div class="health" id="health"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- News -->
+  <section data-panel="news" hidden>
+    <div class="card">
+      <div class="filters">
+        <input type="search" id="newsSearch" placeholder="Search titles and summaries…">
+        <select id="newsSource"><option value="">All sources</option></select>
+        <select id="newsSev"><option value="">All severities</option><option value="critical">Critical only</option><option value="high">High and above</option><option value="medium">Medium and above</option></select>
+        <label class="check"><input type="checkbox" id="newsMatches"> Only profile matches</label>
+        <span class="meta" id="newsCount"></span>
+      </div>
+      <div id="newsList"></div>
+    </div>
+  </section>
+
+  <!-- Vulnerabilities -->
+  <section data-panel="vulns" hidden>
+    <div class="card">
+      <h2>CISA Known Exploited Vulnerabilities — recent additions</h2>
+      <p class="hint">Confirmed in-the-wild exploitation, highest severity first.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Severity</th><th>CVE</th><th>Vendor / product</th><th>Vulnerability</th><th>Added</th><th>Due</th></tr></thead>
+        <tbody id="kevTable"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>New high &amp; critical CVEs (NVD)</h2>
+      <div class="filters">
+        <input type="search" id="cveSearch" placeholder="Search CVE ID or description…">
+        <select id="cveSev"><option value="">All severities</option><option value="critical">Critical only</option><option value="high">High and above</option><option value="medium">Medium and above</option></select>
+        <label class="check"><input type="checkbox" id="cveMatches"> Only profile matches / KEV</label>
+        <span class="meta" id="cveCount"></span>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Severity</th><th>CVE</th><th>CVSS</th><th>Description</th><th>Published</th></tr></thead>
+        <tbody id="cveTable"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- Malware -->
+  <section data-panel="malware" class="grid" hidden>
+    <div class="card">
+      <h2>Most active malware families</h2>
+      <p class="hint">IOC count per family on ThreatFox, recent export. Click a family to see sample IOCs.</p>
+      <div class="filters">
+        <input type="search" id="famSearch" placeholder="Filter families or tags…">
+        <label class="check"><input type="checkbox" id="famMatches"> Only watchlist</label>
+      </div>
+      <div class="bars" id="famBars"></div>
+    </div>
+    <div>
+      <div class="card">
+        <h2 id="famDetailTitle">Sample IOCs</h2>
+        <p class="hint" id="famDetailHint">Select a family.</p>
+        <div id="famDetail"></div>
+      </div>
+      <div class="card">
+        <h2>Active botnet C2 servers</h2>
+        <p class="hint">Feodo Tracker recommended blocklist.</p>
+        <div id="feodo"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Profile -->
+  <section data-panel="profile" hidden>
+    <div class="card">
+      <h2>What should this dashboard care about?</h2>
+      <div class="notice" id="staticProfileNote" hidden></div>
+      <p class="hint">Comma-separated. Saving re-scores everything instantly; no refetch needed. Stored in profile.json next to server.py.</p>
+      <form class="profile-form" id="profileForm">
+        <label>Vendors <small>e.g. Microsoft, Fortinet</small><textarea name="vendors"></textarea></label>
+        <label>Products / technologies <small>e.g. Exchange, Kubernetes</small><textarea name="products"></textarea></label>
+        <label>Threat actors &amp; malware <small>e.g. LockBit, APT29, Lumma</small><textarea name="threat_actors"></textarea></label>
+        <label>Topics / keywords <small>e.g. ransomware, zero-day</small><textarea name="keywords"></textarea></label>
+        <label>Sectors <small>e.g. finance, healthcare</small><textarea name="sectors"></textarea></label>
+        <label>FinTech industry terms <small>bulletins must mention one of these (or an ITSM term) when the industry filter is on</small><textarea name="ind_FinTech" style="min-height:120px"></textarea></label>
+        <label>ITSM industry terms <small>service desk platforms, RMM / remote support tools, MSPs</small><textarea name="ind_ITSM" style="min-height:120px"></textarea></label>
+        <label class="check" style="font-weight:400"><input type="checkbox" name="industry_filter"> Only show bulletins relevant to these industries</label>
+        <div style="display:grid;gap:14px;align-content:start">
+          <label>Cross-industry risk threshold <small>risk score (0–100) at which a bulletin outside your industries is still shown, e.g. a critical PHP or Windows flaw. 101 = never.</small><input type="number" name="cross_industry_min_risk" min="0" max="101"></label>
+          <label>Minimum CVSS for CVE list <input type="number" name="min_cvss" min="0" max="10" step="0.1"></label>
+          <label>Lookback window (days) <small>news and NVD; refetch to widen NVD</small><input type="number" name="lookback_days" min="1" max="30"></label>
+        </div>
+        <div><button class="btn primary" type="submit">Save profile</button></div>
+      </form>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var D = null;
+  var STALE_MS = 3 * 3600 * 1000;
+  var state = { tab: "foryou", family: null };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? esc(u) : "#"; }
+  function ago(iso) {
+    if (!iso) return "";
+    var s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 3600) return Math.max(1, Math.round(s / 60)) + "m ago";
+    if (s < 86400) return Math.round(s / 3600) + "h ago";
+    return Math.round(s / 86400) + "d ago";
+  }
+  function day(iso) { return iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""; }
+  var toastTimer;
+  function toast(msg, ms) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms || 2500);
+  }
+  var SEV = { critical: ["▲", "Critical", 3], high: ["▲", "High", 2], medium: ["●", "Medium", 1], low: ["▽", "Low", 0] };
+  function sevRank(x) { return (SEV[x.severity] || SEV.low)[2]; }
+  function sevMin(level) { return level ? SEV[level][2] : -1; }
+  function sevBadge(x) {
+    var s = SEV[x.severity] || SEV.low;
+    var tip = s[1] + " severity · score " + x.sev_score + "/100\nRisk " + x.risk + " · Relevance " + x.relevance + "\n\n" + (x.why || []).map(function (w) { return "• " + w; }).join("\n");
+    return '<span class="sevbadge sev-' + esc(x.severity) + '" title="' + esc(tip) + '"><span class="ic">' + s[0] + "</span>" + s[1] + ' <span class="n">' + x.sev_score + "</span></span>";
+  }
+  function sevCounts(list) {
+    var c = { critical: 0, high: 0, medium: 0, low: 0 };
+    list.forEach(function (x) { c[x.severity] = (c[x.severity] || 0) + 1; });
+    return c;
+  }
+  function indChips(list) { return (list || []).map(function (i) { return '<span class="chip ind">' + esc(i) + "</span>"; }).join(""); }
+  function matchChips(m) { return (m || []).map(function (x) { return '<span class="chip match" title="' + esc(x.group) + '">' + esc(x.term) + "</span>"; }).join(""); }
+  function cveLink(c) { return '<a class="mono" href="https://nvd.nist.gov/vuln/detail/' + esc(c) + '" target="_blank" rel="noopener noreferrer">' + esc(c) + "</a>"; }
+
+  // ---------- API ----------
+  function api(path, opts) {
+    return fetch(path, opts).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.statusText); return j; });
+    });
+  }
+  // Two modes: with the local server (live refresh, editable profile) or as a static site
+  // (GitHub Pages / installed app) that reads data.json built by the scheduled GitHub job.
+  // The local server only exists on this machine; anywhere else go straight to data.json
+  var STATIC = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  function loadStatic() {
+    return fetch("data.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("data.json " + r.status);
+      return r.json();
+    }).then(function (d) { STATIC = true; staticMode(d); set(d); });
+  }
+  function load() {
+    if (STATIC) return loadStatic();
+    return api("/api/data").then(set).catch(loadStatic);
+  }
+  function staticMode(d) {
+    $("indBtn").hidden = true;
+    $("refreshBtn").textContent = "Reload";
+    var f = $("profileForm");
+    Array.prototype.forEach.call(f.elements, function (el) { el.disabled = true; });
+    f.querySelector('button[type="submit"]').hidden = true;
+    var note = $("staticProfileNote");
+    note.hidden = false;
+    var edit = d.repo ? "https://github.com/" + d.repo + "/edit/main/profile.json" : "";
+    note.innerHTML = "This app updates every 3 hours from GitHub. To change what it tracks, " +
+      (edit ? '<a href="' + safeUrl(edit) + '" target="_blank" rel="noopener noreferrer"><strong>edit profile.json on GitHub ↗</strong></a>' : "edit profile.json in the repository") +
+      ". The data rebuilds automatically within a few minutes of saving.";
+  }
+  function refresh() {
+    var b = $("refreshBtn"); b.disabled = true;
+    if (STATIC) {
+      b.textContent = "Reloading…";
+      return loadStatic().then(function () { toast("Data updated " + ago(D.fetched_at)); })
+        .catch(function (e) { toast("Offline: showing saved data"); })
+        .then(function () { b.disabled = false; b.textContent = "Reload"; });
+    }
+    b.textContent = "Refreshing…";
+    return api("/api/refresh", { method: "POST" }).then(function (d) { set(d); toast("Feeds refreshed"); })
+      .catch(function (e) { toast("Refresh failed: " + e.message); })
+      .then(function () { b.disabled = false; b.textContent = "Refresh feeds"; });
+  }
+  function set(d) { D = d; render(); }
+
+  // ---------- render ----------
+  function render() {
+    if (!D) return;
+    $("updated").textContent = D.fetched_at ? "Updated " + ago(D.fetched_at) : "No data yet";
+    var fo = D.filtered_out || {}, inds = Object.keys(D.profile.industries || {});
+    $("indBtn").textContent = "Industry filter: " + (D.industry_filter ? "On" : "Off");
+    $("indBtn").classList.toggle("on", D.industry_filter);
+    $("indNotice").hidden = !D.industry_filter;
+    $("indNotice").textContent = "Showing bulletins relevant to " + inds.join(" or ") + ", plus cross-industry threats with risk ≥ " + D.cross_industry_min_risk + ". Hidden: " +
+      (fo.news || 0) + " news stories, " + (fo.kev || 0) + " exploited vulns, " + (fo.cves || 0) + " CVEs. Malware IOC feeds are not filtered.";
+    var lb = D.profile.lookback_days;
+    var kevMatch = D.kev.filter(function (k) { return k.matches.length; }).length;
+    var critCount = D.cves.filter(function (c) { return (c.cvss || 0) >= 9; }).length;
+    var famMatch = D.families.filter(function (f) { return f.matches.length; }).length;
+    $("tiles").innerHTML = [
+      ["For you", D.top.length, "matched stories, last " + lb + " days"],
+      ["Exploited (KEV)", D.kev.length, kevMatch + " match your stack · 45 days"],
+      ["High/critical CVEs", D.cves.length, critCount + " critical · last " + lb + " days"],
+      ["Malware IOCs", D.total_iocs.toLocaleString(), D.families.length + " families · " + famMatch + " on watchlist"]
+    ].map(function (t) { return '<div class="tile"><div class="label">' + t[0] + '</div><div class="num">' + t[1] + '</div><div class="sub">' + esc(t[2]) + "</div></div>"; }).join("");
+    var sc = sevCounts(D.news.concat(D.kev, D.cves));
+    $("sevLegend").innerHTML = ["critical", "high", "medium", "low"].map(function (l) {
+      return '<span class="sevbadge sev-' + l + '" title="Bulletins at this level across news, KEV and CVEs"><span class="ic">' + SEV[l][0] + "</span>" + SEV[l][1] + ' <span class="n">' + sc[l] + "</span></span>";
+    }).join("");
+    renderForYou(); renderNews(); renderVulns(); renderMalware(); renderProfile();
+  }
+
+  function newsItem(n, showScore) {
+    return '<div class="item sevrow sev-' + esc(n.severity) + '"><a class="title" href="' + safeUrl(n.url) + '" target="_blank" rel="noopener noreferrer">' + esc(n.title) + "</a>" +
+      (n.summary ? '<div class="sum">' + esc(n.summary) + "</div>" : "") +
+      '<div class="row">' + sevBadge(n) +
+      "<span>" + esc(n.source) + "</span><span>·</span><span>" + ago(n.published) + "</span>" + indChips(n.industries) +
+      (n.kev_cves || []).map(function (c) { return '<span class="chip kev" title="In CISA KEV: actively exploited">⚠ ' + esc(c) + " exploited</span>"; }).join("") +
+      matchChips(n.matches) + "</div></div>";
+  }
+
+  function renderForYou() {
+    $("topList").innerHTML = D.top.length ? D.top.map(function (n) { return newsItem(n, true); }).join("")
+      : '<div class="empty">Nothing matched your profile in this window. Broaden it under My profile.</div>';
+    var km = D.kev.filter(function (k) { return k.matches.length; }).slice(0, 8);
+    $("kevMini").innerHTML = km.length ? km.map(function (k) {
+      return '<div class="item sevrow sev-' + esc(k.severity) + '">' + sevBadge(k) + " " + cveLink(k.cve) + ' <span class="muted">· ' + esc(k.vendor) + " " + esc(k.product) + '</span><div class="sum">' + esc(k.name) + '</div><div class="row"><span>Added ' + esc(k.date_added) + "</span>" + (k.ransomware ? '<span class="chip kev">Ransomware use</span>' : "") + matchChips(k.matches) + "</div></div>";
+    }).join("") : '<div class="empty">No recent KEV entries match your vendors or products.</div>';
+    var fm = D.families.filter(function (f) { return f.matches.length; }).slice(0, 8);
+    $("famMini").innerHTML = fm.length ? barList(fm) : '<div class="empty">No watchlisted families active. Add malware or actor names to your profile.</div>';
+    $("health").innerHTML = D.health.map(function (h) {
+      return "<div><span class=\"dot\" style=\"background:" + (h.ok ? "var(--good)" : "var(--critical)") + '"></span><span>' + (h.ok ? "OK" : "Failed") + "</span><span>" + esc(h.source) + "</span>" +
+        (h.ok ? (h.count != null ? '<span class="err">' + h.count + " items</span>" : "") : '<span class="err" title="' + esc(h.error) + '">using cached data</span>') + "</div>";
+    }).join("");
+  }
+
+  function renderNews() {
+    var sel = $("newsSource");
+    if (sel.options.length === 1) D.sources.forEach(function (s) { var o = document.createElement("option"); o.value = o.textContent = s; sel.appendChild(o); });
+    var q = $("newsSearch").value.trim().toLowerCase(), src = sel.value, only = $("newsMatches").checked, min = sevMin($("newsSev").value);
+    var list = D.news.filter(function (n) {
+      return sevRank(n) >= min && (!src || n.source === src) && (!only || n.matches.length || n.kev_cves.length) &&
+        (!q || (n.title + " " + n.summary).toLowerCase().indexOf(q) >= 0);
+    });
+    $("newsCount").textContent = list.length + " stories";
+    $("newsList").innerHTML = list.length ? list.map(function (n) { return newsItem(n, false); }).join("") : '<div class="empty">No stories match these filters.</div>';
+  }
+
+  function renderVulns() {
+    var kev = D.kev;
+    $("kevTable").innerHTML = kev.map(function (k) {
+      return '<tr class="sevrow sev-' + esc(k.severity) + '"><td>' + sevBadge(k) + "</td><td>" + cveLink(k.cve) + "</td><td>" + esc(k.vendor) + '<div class="muted">' + esc(k.product) + "</div></td><td>" + esc(k.name) +
+        '<div class="row">' + (k.ransomware ? '<span class="chip kev">Ransomware use</span>' : "") + indChips(k.industries) + matchChips(k.matches) + "</div></td><td class=\"nw\">" + esc(k.date_added) + "</td><td class=\"nw\">" + esc(k.due_date) + "</td></tr>";
+    }).join("") || '<tr><td colspan="6" class="empty">No data.</td></tr>';
+    var q = $("cveSearch").value.trim().toLowerCase(), only = $("cveMatches").checked, min = sevMin($("cveSev").value);
+    var cves = D.cves.filter(function (c) {
+      return sevRank(c) >= min && (!only || c.matches.length || c.in_kev) && (!q || (c.cve + " " + c.summary).toLowerCase().indexOf(q) >= 0);
+    });
+    $("cveCount").textContent = cves.length + " CVEs ≥ CVSS " + D.profile.min_cvss;
+    $("cveTable").innerHTML = cves.map(function (c) {
+      return '<tr class="sevrow sev-' + esc(c.severity) + '"><td>' + sevBadge(c) + '</td><td><a class="mono" href="' + safeUrl(c.url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.cve) + "</a></td><td style=\"font-variant-numeric:tabular-nums\">" + (c.cvss != null ? Number(c.cvss).toFixed(1) : "—") + "</td><td>" + esc(c.summary) +
+        '<div class="row">' + (c.in_kev ? '<span class="chip kev">⚠ Actively exploited</span>' : "") + indChips(c.industries) + matchChips(c.matches) + "</div></td><td class=\"nw\">" + day(c.published) + "</td></tr>";
+    }).join("") || '<tr><td colspan="5" class="empty">No CVEs match these filters.</td></tr>';
+  }
+
+  function barList(fams) {
+    var max = Math.max.apply(null, fams.map(function (f) { return f.count; }).concat([1]));
+    return '<div class="bars">' + fams.map(function (f) {
+      var types = Object.keys(f.types).map(function (k) { return k + ": " + f.types[k]; }).join(", ");
+      return '<button class="barrow" data-fam="' + esc(f.family) + '" aria-pressed="' + (state.family === f.family) + '" title="' + esc(f.family + (f.alias ? " (" + f.alias + ")" : "") + " — " + f.count + " IOCs\n" + types + "\nLast seen " + f.last_seen + " UTC") + '">' +
+        '<span class="name">' + esc(f.family) + (f.matches.length ? " ★" : "") + '</span><span class="track"><span class="fill" style="display:block;width:' + (100 * f.count / max).toFixed(1) + '%"></span></span><span class="val">' + f.count + "</span></button>";
+    }).join("") + "</div>";
+  }
+
+  function renderMalware() {
+    var q = $("famSearch").value.trim().toLowerCase(), only = $("famMatches").checked;
+    var fams = D.families.filter(function (f) {
+      return (!only || f.matches.length) && (!q || (f.family + " " + f.alias + " " + f.tags.join(" ")).toLowerCase().indexOf(q) >= 0);
+    }).slice(0, 25);
+    var tf = (D.health || []).filter(function (x) { return x.source === "ThreatFox" && !x.ok; })[0];
+    $("famBars").innerHTML = fams.length ? barList(fams) : D.families.length ? '<div class="empty">No families match.</div>'
+      : '<div class="empty">No malware data. ' + (tf ? "ThreatFox: " + esc(tf.error) : "") + "</div>";
+    var f = D.families.filter(function (x) { return x.family === state.family; })[0];
+    if (f) {
+      $("famDetailTitle").textContent = f.family + (f.alias && f.alias !== f.family ? " (" + f.alias + ")" : "");
+      $("famDetailHint").innerHTML = f.count + " IOCs · last seen " + esc(f.last_seen) + " UTC · " + f.tags.map(function (t) { return '<span class="chip">' + esc(t) + "</span>"; }).join(" ");
+      $("famDetail").innerHTML = '<div class="tablewrap"><table><thead><tr><th>IOC</th><th>Type</th><th>Conf.</th></tr></thead><tbody>' + f.samples.map(function (s) {
+        return '<tr><td class="mono">' + esc(s.ioc) + '<div class="muted">' + esc(s.threat) + "</div></td><td>" + esc(s.type) + "</td><td>" + esc(s.confidence) + "%</td></tr>";
+      }).join("") + '</tbody></table></div><p class="hint" style="margin-top:8px"><a href="https://threatfox.abuse.ch/browse/malware/' + encodeURIComponent(f.family.toLowerCase()) + '" target="_blank" rel="noopener noreferrer">Search ThreatFox ↗</a> · IOCs are shown as text only; don\'t visit them.</p>';
+    }
+    $("feodo").innerHTML = D.feodo.length ? '<div class="tablewrap"><table><thead><tr><th>IP:port</th><th>Malware</th><th>Country</th><th>Last online</th></tr></thead><tbody>' + D.feodo.map(function (r) {
+      return '<tr><td class="mono">' + esc(r.ip_address) + ":" + esc(r.port) + "</td><td>" + esc(r.malware) + "</td><td>" + esc(r.country) + "</td><td>" + esc(r.last_online) + "</td></tr>";
+    }).join("") + "</tbody></table></div>" : '<div class="empty">No active C2s listed.</div>';
+  }
+
+  var profileLoaded = false;
+  function renderProfile() {
+    if (profileLoaded) return;
+    var f = $("profileForm"), p = D.profile;
+    ["vendors", "products", "threat_actors", "keywords", "sectors"].forEach(function (k) { f.elements[k].value = (p[k] || []).join(", "); });
+    f.elements.ind_FinTech.value = ((p.industries || {}).FinTech || []).join(", ");
+    f.elements.ind_ITSM.value = ((p.industries || {}).ITSM || []).join(", ");
+    f.elements.industry_filter.checked = !!p.industry_filter;
+    f.elements.cross_industry_min_risk.value = p.cross_industry_min_risk;
+    f.elements.min_cvss.value = p.min_cvss; f.elements.lookback_days.value = p.lookback_days;
+    profileLoaded = true;
+  }
+
+  // ---------- events ----------
+  document.querySelectorAll(".tab").forEach(function (t) {
+    t.addEventListener("click", function () {
+      state.tab = t.dataset.tab;
+      document.querySelectorAll(".tab").forEach(function (x) { x.setAttribute("aria-selected", x === t); });
+      document.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== state.tab; });
+      try { localStorage.setItem("cti-tab", state.tab); } catch (e) {}
+    });
+  });
+  ["newsSearch", "newsSource", "newsSev", "newsMatches"].forEach(function (id) { $(id).addEventListener("input", renderNews); });
+  ["cveSearch", "cveSev", "cveMatches"].forEach(function (id) { $(id).addEventListener("input", renderVulns); });
+  ["famSearch", "famMatches"].forEach(function (id) { $(id).addEventListener("input", renderMalware); });
+  document.addEventListener("click", function (e) {
+    var badge = e.target.closest(".sevbadge[title]");
+    if (badge) { e.preventDefault(); toast(badge.getAttribute("title"), 6000); return; }
+    var b = e.target.closest(".barrow");
+    if (!b) return;
+    state.family = b.dataset.fam;
+    if (state.tab !== "malware") document.querySelector('.tab[data-tab="malware"]').click();
+    renderMalware();
+  });
+  $("refreshBtn").addEventListener("click", refresh);
+  $("profileForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = e.target, body = {};
+    ["vendors", "products", "threat_actors", "keywords", "sectors"].forEach(function (k) {
+      body[k] = f.elements[k].value.split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    });
+    body.industries = {};
+    ["FinTech", "ITSM"].forEach(function (k) {
+      body.industries[k] = f.elements["ind_" + k].value.split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    });
+    body.industry_filter = f.elements.industry_filter.checked;
+    body.cross_industry_min_risk = parseFloat(f.elements.cross_industry_min_risk.value);
+    if (isNaN(body.cross_industry_min_risk)) delete body.cross_industry_min_risk;
+    body.min_cvss = parseFloat(f.elements.min_cvss.value) || 0;
+    body.lookback_days = parseInt(f.elements.lookback_days.value, 10) || 7;
+    api("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (d) { set(d); toast("Profile saved · " + d.top.length + " stories match"); })
+      .catch(function (err) { toast("Save failed: " + err.message); });
+  });
+  $("indBtn").addEventListener("click", function () {
+    api("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ industry_filter: !D.industry_filter }) })
+      .then(function (d) { set(d); $("profileForm").elements.industry_filter.checked = d.industry_filter; toast("Industry filter " + (d.industry_filter ? "on" : "off")); })
+      .catch(function (err) { toast("Failed: " + err.message); });
+  });
+  $("themeBtn").addEventListener("click", function () {
+    var cur = document.documentElement.getAttribute("data-theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    var next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("cti-theme", next); } catch (e) {}
+  });
+
+  try {
+    var th = localStorage.getItem("cti-theme"); if (th) document.documentElement.setAttribute("data-theme", th);
+    var tb = localStorage.getItem("cti-tab"); if (tb) { var el = document.querySelector('.tab[data-tab="' + tb + '"]'); if (el) el.click(); }
+  } catch (e) {}
+
+  load().then(function () {
+    if (!STATIC && (!D.fetched_at || Date.now() - new Date(D.fetched_at).getTime() > STALE_MS)) refresh();
+  }).catch(function (e) { $("updated").textContent = "No data available: " + e.message; });
+  setInterval(function () {
+    if (!D) return;
+    if (STATIC) loadStatic().catch(function () {});
+    else if (Date.now() - new Date(D.fetched_at).getTime() > STALE_MS) refresh();
+  }, (STATIC ? 15 : 10) * 60 * 1000);
+  // Reload data when the installed app comes back to the foreground
+  document.addEventListener("visibilitychange", function () { if (STATIC && !document.hidden) loadStatic().catch(function () {}); });
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  setInterval(function () { if (D) $("updated").textContent = "Updated " + ago(D.fetched_at); }, 60 * 1000);
+})();
+</script>
+</body>
+</html>
